@@ -1,0 +1,134 @@
+# Hubi: instructions for Claude Code
+
+Read this before doing anything in this repo.
+
+## What this project is
+
+Hubi (Somali for "make sure / verify") is an open-source language for AI-written backend code.
+
+The AI (or a person) writes a small `.hubi` file describing the data, the permissions and the endpoints. The Hubi compiler checks that the rules really hold, then generates plain, readable NestJS that the team reads and deploys as usual.
+
+- Pitch: "AI writes your backend. Hubi proves it's safe."
+- Hubi sells safety, not speed. The output is normal NestJS and runs at normal NestJS speed.
+- Owner: Mo Haji (npm author name: Mohaji Abdi). He prefers short, practical explanations.
+
+## Current status (20 Dec 2026)
+
+- npm: `hubi-lang` published as a placeholder (0.0.3). Plain `hubi` is taken on npm.
+- GitHub: `github.com/hubilang/hubi` (org `hubilang`; `hubi-lang` was taken).
+- Licence: Apache-2.0.
+- Domain `hubi-lang.org`: not bought yet.
+- Repo contents: `package.json`, `README.md`, `LICENSE`, `examples/notes.hubi`.
+- No compiler code yet.
+
+## Ground rules
+
+- **Ask before:** publishing to npm, pushing to `main`, force-pushing, changing the licence, or adding a dependency.
+- **Dependencies:** permissive licences only (MIT, Apache-2.0, BSD, ISC). Keep their notices.
+- **Never commit** `node_modules`, `dist`, or `.env`.
+- **Stay in scope.** Version 1 is small on purpose. If something belongs to a later phase, note it under "Later" in the plan instead of building it.
+- **Versioning:** semantic versioning. Every release updates `CHANGELOG.md` (what's new, what's fixed, what broke).
+- **No Claude co-author.** Never add a `Co-Authored-By: Claude` line (or any AI co-author or "Generated with Claude" line) to commit messages, pull requests, or code comments. Commits are authored by Mo Haji only.
+- **Commit messages:** short, plain English, present tense, e.g. `Add parser for model blocks`.
+
+## Tech stack (decided)
+
+- Compiler: TypeScript on Node, published to npm as `hubi-lang`. The CLI command is `hubi` (set via `bin` in package.json).
+- Generated output (v1 only):
+  - NestJS
+  - Prisma with PostgreSQL
+  - JWT auth with Passport
+  - CASL for permissions in the generated code
+- No low-level or binary work. Hubi compiles to NestJS, the same way TypeScript compiles to JavaScript.
+
+## Repo layout
+
+```
+src/
+  parser/      reads .hubi files into a syntax tree
+  checker/     proves the rules hold
+  generator/   writes the NestJS project
+  cli.ts       `hubi build`, `hubi init`
+examples/
+  notes/       (move examples/notes.hubi here)
+tests/
+CHANGELOG.md
+LICENSE
+README.md
+package.json
+```
+
+## The Hubi language (syntax v0.1)
+
+`examples/notes.hubi` is the reference for the syntax. Match it.
+
+**Design rules. Every syntax decision must follow these:**
+- Readable over short. Plain words, not symbols. Anyone should be able to read a file out loud.
+- Data and endpoints: every line is `name: value`. Permissions: one sentence per line.
+- One way to write each thing. No aliases, no shortcuts.
+- Nothing hidden. Every field says `required` or `optional`. Every endpoint says who can use it (`access:`).
+- Every endpoint has the same parts in the same order.
+- Blocks use braces, not indentation.
+- Every file starts with its version: `hubi 0.1`. Newer compilers must still read older files.
+
+**A file has sections:**
+1. `app`: database, login, users model.
+2. Data (`model` blocks, Prisma style).
+3. `permissions` (CASL style: who can do what to which thing).
+4. `endpoint` blocks.
+
+New kinds of rules later (e.g. "a payment can't go through twice") get their own new section. Don't bend an existing section to fit them.
+
+**Permission meaning:**
+- `user` = any logged-in user. `current user` = the user making the request.
+- Actions: `create`, `read`, `update`, `delete`. An endpoint's `list` action uses the `read` permission.
+- `where owner is current user` limits the permission to the user's own records.
+- Access to every record must be written on purpose with `any`, e.g. `user can read any Note`. Never assume it.
+- `when denied: 404 "..."`: a denied request gets the same answer as a missing record, so nobody can guess other users' ids.
+
+## What the checker must prove (v1)
+
+Version 1 proves one rule only: **a user can only reach their own data.**
+
+The build fails when:
+- An endpoint's action has no matching permission.
+- A permission on a model with an owner has no owner condition and doesn't say `any`.
+- A `create` endpoint doesn't `set` the owner to `current user` when the create permission requires it.
+
+**Error messages** are plain English and always say:
+1. Which endpoint.
+2. Why it's unsafe ("any logged-in user could read any note").
+3. How to fix it, with the exact line to write.
+
+## Rules for generated code
+
+- Plain, readable NestJS: controllers, services, DTOs, Prisma schema, CASL abilities.
+- **Fingerprints:** every generated file starts with a header saying it was generated by Hubi, the Hubi version, and a hash of its content. `hubi build` warns when a hash doesn't match: "this file was edited by hand, it's not verified any more."
+- **Hook files:** custom code goes in `<name>.custom.ts`. Hubi creates each one once and never overwrites it. The permission check always runs before hook code.
+- **No memory leaks, by default.** Generated code never:
+  - keeps module-level lists or maps that grow with each request
+  - adds event listeners on each request
+  - uses a cache without a size limit or expiry
+- Hook files: warn on obvious leak patterns like these.
+
+## Order of work (Phase 1)
+
+1. `.gitignore` (`node_modules`, `dist`, `.env`), TypeScript setup, test runner, `bin` entry for `hubi`.
+2. Parser that reads `examples/notes.hubi`.
+3. Checker for the ownership rule, with tests for each failure case.
+4. Generator: NestJS + Prisma + JWT/Passport + CASL.
+5. Hook files and fingerprints.
+6. `npx hubi-lang init`: creates the notes API so a new user sees Hubi work in under five minutes.
+7. GitHub Actions: run the tests on every pull request.
+8. README, CHANGELOG, then release 0.1.0 (ask before publishing).
+
+## Later (don't build yet)
+
+- MCP server so AI tools can check and build Hubi files directly
+- `hubi import`: AI rewrites existing NestJS into Hubi, one module at a time
+- `hubi check`: scan existing NestJS for security holes
+- Roles in permissions (admin, member, teams)
+- More rule types (e.g. a payment can't go through twice)
+- MongoDB support
+- VS Code extension for `.hubi` files
+- Paid hosted service
