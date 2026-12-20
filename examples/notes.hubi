@@ -1,0 +1,119 @@
+// notes.hubi
+// A simple notes API. Each user can only see and change their own notes.
+//
+// Draft syntax, version 0.1. A Hubi file has three sections:
+//   1. Data         Prisma style: what the things look like
+//   2. Permissions  CASL style: who can do what to which thing
+//   3. Endpoints    what the API offers
+//
+// Design rules:
+//   - Plain words, not symbols. Anyone should be able to read it out loud.
+//   - Data and endpoints: every line is "name: value".
+//     Permissions: every line is one sentence.
+//   - One way to write each thing.
+//   - Nothing is hidden. Every field says required or optional.
+//     Every endpoint says who can use it.
+//   - Every endpoint has the same parts, in the same order.
+
+hubi 0.1
+
+
+app NotesApi {
+  database: postgres
+  login:    jwt
+  users:    User
+  // "user" means any logged-in User.
+  // "current user" means the User making this request.
+}
+
+
+// ─── 1. Data ─────────────────────────────────────────────
+
+model User {
+  id:        uuid,     primary key
+  email:     text,     required, unique
+  createdAt: datetime, set when created
+}
+
+model Note {
+  id:        uuid,     primary key
+  title:     text,     required, max length 200
+  body:      text,     optional
+  owner:     User,     required
+  createdAt: datetime, set when created
+  updatedAt: datetime, set when updated
+}
+
+
+// ─── 2. Permissions ──────────────────────────────────────
+// Hubi proves every endpoint below follows these.
+// If something would let a user reach a note they don't own,
+// the build fails and says why.
+
+permissions {
+  user can create Note where owner is current user
+  user can read   Note where owner is current user
+  user can update Note where owner is current user
+  user can delete Note where owner is current user
+
+  // Later, roles slot in the same way, for example:
+  // admin can read any Note
+}
+
+
+// ─── 3. Endpoints ────────────────────────────────────────
+
+endpoint ListMyNotes {
+  description: "Return every note the current user owns."
+  request:     GET /notes
+  access:      logged in
+  action:      list Note
+  returns:     list of Note
+  // Listing uses the "read" permission,
+  // so Hubi only ever returns the user's own notes.
+}
+
+endpoint GetNote {
+  description: "Return one note by its id."
+  request:     GET /notes/{id}
+  access:      logged in
+  action:      read Note by id
+  when denied: 404 "Note not found"
+  returns:     Note
+  // Same answer whether the note doesn't exist or isn't yours,
+  // so nobody can guess other people's note ids.
+}
+
+endpoint CreateNote {
+  description: "Create a new note for the current user."
+  request:     POST /notes
+  access:      logged in
+  input:       title, body
+  action:      create Note
+  set:         owner to current user
+  hook:        after create
+  returns:     Note
+  // "set owner" is needed by the create permission.
+  // Leave it out and the build fails.
+  // Your own code in notes.custom.ts runs after the note is saved.
+  // Hubi creates that file once and never overwrites it.
+}
+
+endpoint UpdateNote {
+  description: "Change the title or body of one of your notes."
+  request:     PATCH /notes/{id}
+  access:      logged in
+  input:       title (optional), body (optional)
+  action:      update Note by id
+  when denied: 404 "Note not found"
+  returns:     Note
+}
+
+endpoint DeleteNote {
+  description: "Delete one of your notes."
+  request:     DELETE /notes/{id}
+  access:      logged in
+  action:      delete Note by id
+  when denied: 404 "Note not found"
+  returns:     nothing
+}

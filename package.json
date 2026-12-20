@@ -1,0 +1,14 @@
+{
+  "name": "hubi-lang",
+  "version": "0.0.3",
+  "description": "Hubi, a verified language for AI-written backend code. Compiles to NestJS. Coming soon.",
+  "repository": "github:hubilang/hubi",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "mohaji abdi",
+  "license": "Apache-2.0",
+  "type": "commonjs"
+}
