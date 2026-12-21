@@ -7,11 +7,6 @@
 
 <p align="center"><strong>AI writes your backend. Hubi proves it's safe.</strong></p>
 
-<p align="center">
-  <a href="https://github.com/hubilang/hubi/actions/workflows/test.yml"><img src="https://github.com/hubilang/hubi/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-blue.svg" alt="Apache-2.0"></a>
-</p>
-
 Hubi (Somali for "make sure, verify") is an open-source language for AI-written backend code.
 
 You, or your AI, write a small `.hubi` file that describes your data, your permissions and your endpoints. The Hubi compiler checks that the permission rules really hold. If they do, it writes a plain, readable **NestJS** project that your team reads and deploys as usual. If they don't, the build fails and tells you exactly which endpoint is unsafe and which line fixes it.
@@ -71,9 +66,9 @@ If the checker finds a problem, nothing is generated.
 
 Hubi is not on npm as a working package yet, so run it from source. You need **Node 20 or newer**.
 
+Clone this repository, then from its folder:
+
 ```
-git clone https://github.com/hubilang/hubi.git
-cd hubi
 npm install
 npm run build
 ```
