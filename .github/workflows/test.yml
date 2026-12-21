@@ -1,0 +1,92 @@
+name: Tests
+
+# Runs on every pull request, and on every push to main.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to the same branch cancels the run that is still going.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (Node ${{ matrix.node }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        node: [20, 22, 24]
+        include:
+          # Hubi is developed on Windows, so keep an eye on it there too.
+          - os: windows-latest
+            node: 22
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npm test
+
+      - name: Try it end to end (hubi init, then hubi build)
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/try"
+          cd "$RUNNER_TEMP/try"
+          node "$GITHUB_WORKSPACE/dist/cli.js" init
+          node "$GITHUB_WORKSPACE/dist/cli.js" build
+          test -f generated/prisma/schema.prisma
+
+  # The generated NestJS project must compile. Catches a generator change that
+  # writes code that does not type-check, which the unit tests cannot see.
+  generated-project:
+    name: Generated project compiles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build Hubi
+        run: npm run build
+
+      - name: Generate the notes API
+        run: |
+          mkdir "$RUNNER_TEMP/notes"
+          cd "$RUNNER_TEMP/notes"
+          node "$GITHUB_WORKSPACE/dist/cli.js" init
+          node "$GITHUB_WORKSPACE/dist/cli.js" build
+
+      - name: Install the generated project
+        working-directory: ${{ runner.temp }}/notes/generated
+        run: npm install --no-audit --no-fund
+
+      - name: Prisma client
+        working-directory: ${{ runner.temp }}/notes/generated
+        env:
+          DATABASE_URL: postgresql://user:password@localhost:5432/app
+        run: npx prisma generate
+
+      - name: Type-check
+        working-directory: ${{ runner.temp }}/notes/generated
+        run: npx tsc --noEmit
