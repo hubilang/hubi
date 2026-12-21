@@ -1,7 +1,7 @@
 {
   "name": "hubi-lang",
   "version": "0.0.3",
-  "description": "Hubi, a verified language for AI-written backend code. Compiles to NestJS. Coming soon.",
+  "description": "Hubi: AI writes your backend, Hubi proves it's safe. A small language that checks permission rules at build time, then generates plain NestJS.",
   "repository": "github:hubilang/hubi",
   "main": "dist/index.js",
   "bin": {
