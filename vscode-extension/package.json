@@ -1,0 +1,42 @@
+{
+  "name": "hubi-vscode",
+  "displayName": "Hubi",
+  "description": "File icon and language support for .hubi files.",
+  "version": "0.0.1",
+  "publisher": "hubilang",
+  "license": "Apache-2.0",
+  "repository": "github:hubilang/hubi",
+  "icon": "icons/hubi-icon-512.png",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "hubi",
+        "aliases": [
+          "Hubi",
+          "hubi"
+        ],
+        "extensions": [
+          ".hubi"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./icons/hubi-file-icon.svg",
+          "dark": "./icons/hubi-file-icon.svg"
+        }
+      }
+    ],
+    "iconThemes": [
+      {
+        "id": "hubi-file-icons",
+        "label": "Hubi file icons",
+        "path": "./icons/hubi-icon-theme.json"
+      }
+    ]
+  }
+}

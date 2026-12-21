@@ -1,0 +1,14 @@
+{
+  "iconDefinitions": {
+    "_hubi_file": {
+      "iconPath": "./hubi-file-icon.svg"
+    }
+  },
+  "fileExtensions": {
+    "hubi": "_hubi_file"
+  },
+  "languageIds": {
+    "hubi": "_hubi_file"
+  },
+  "showLanguageModeIcons": true
+}
