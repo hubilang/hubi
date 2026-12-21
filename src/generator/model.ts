@@ -6,6 +6,7 @@
 // same permissions the checker proved.
 
 import { Endpoint, HubiFile, Model } from "../parser";
+import { customFile, HookSpec, hookSpec } from "./hooks";
 import { primaryKey } from "./prisma";
 import { GenerateError, GeneratedFile, Imports, kebab, lowerFirst, q } from "./util";
 
@@ -23,9 +24,11 @@ export function modelModule(file: HubiFile, model: Model, endpoints: Endpoint[])
   for (const e of endpoints) {
     if (e.input.length > 0) files.push({ path: `${dir}/dto/${kebab(e.name)}.dto.ts`, content: dto(model, e) });
   }
-  files.push({ path: `${dir}/${base}.service.ts`, content: service(file, model, endpoints) });
+  const hooks = endpoints.flatMap((e) => hookSpec(model, e) ?? []);
+  files.push({ path: `${dir}/${base}.service.ts`, content: service(file, model, endpoints, hooks) });
   files.push({ path: `${dir}/${base}.controller.ts`, content: controller(file, model, endpoints) });
-  files.push({ path: `${dir}/${base}.module.ts`, content: moduleFile(model) });
+  files.push({ path: `${dir}/${base}.module.ts`, content: moduleFile(model, hooks.length > 0) });
+  if (hooks.length > 0) files.push(customFile(model, hooks, dir));
 
   return { files, cls: `${model.name}Module`, path: `${base}/${base}.module` };
 }
@@ -94,14 +97,20 @@ function exceptionFor(status: number, message: string): { cls: string; expr: str
   }
 }
 
-function service(file: HubiFile, model: Model, endpoints: Endpoint[]): string {
+function service(file: HubiFile, model: Model, endpoints: Endpoint[], hooks: HookSpec[]): string {
   const imp = new Imports();
   imp.add("@nestjs/common", "Injectable");
   imp.add("../auth/auth-user", "AuthUser");
   imp.add("../casl/ability.factory", "AbilityFactory");
   imp.add("../prisma/prisma.service", "PrismaService");
 
-  const methods = endpoints.map((e) => serviceMethod(model, e, imp));
+  const methods = endpoints.map((e) => serviceMethod(model, e, imp, hooks.find((h) => h.endpoint === e)));
+
+  let custom = "";
+  if (hooks.length > 0) {
+    imp.add(`./${kebab(model.name)}.custom`, `${model.name}Custom`);
+    custom = `\n    private readonly custom: ${model.name}Custom,`;
+  }
 
   return `${imp.render()}
 
@@ -109,7 +118,7 @@ function service(file: HubiFile, model: Model, endpoints: Endpoint[]): string {
 export class ${model.name}Service {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly abilities: AbilityFactory,
+    private readonly abilities: AbilityFactory,${custom}
   ) {}
 
 ${methods.join("\n\n")}
@@ -117,7 +126,7 @@ ${methods.join("\n\n")}
 `;
 }
 
-function serviceMethod(model: Model, e: Endpoint, imp: Imports): string {
+function serviceMethod(model: Model, e: Endpoint, imp: Imports, hook?: HookSpec): string {
   const name = model.name;
   const delegate = lowerFirst(name);
   const kind = e.action.kind;
@@ -137,9 +146,20 @@ function serviceMethod(model: Model, e: Endpoint, imp: Imports): string {
   const deniedExpr = e.whenDenied ? denied.expr : "new ForbiddenException()";
   const notFound = e.whenDenied?.status === 404 ? e.whenDenied.message : `${name} not found`;
 
+  // The hook call for this endpoint, if it has one. The permission checks
+  // above it have already run by the time it is placed.
+  const callHook = (when: "before" | "after", ...argNames: string[]): string[] =>
+    hook && hook.timing === when ? [`await this.custom.${hook.method}(${["user", ...argNames].join(", ")});`] : [];
+  const saved = (varName: string, call: string, ...hookArgs: string[]): string[] =>
+    hook?.timing === "after"
+      ? [`const ${varName} = await ${call};`, ...callHook("after", ...hookArgs), `return ${varName};`]
+      : [`return ${call};`];
+
   if (kind === "list") {
     imp.add("@casl/prisma", "accessibleBy");
-    body.push(`return this.prisma.${delegate}.findMany({ where: accessibleBy(ability, ${q("read")}).ofType(${q(name)}) });`);
+    const records = `${lowerFirst(name)}s`;
+    const find = `this.prisma.${delegate}.findMany({ where: accessibleBy(ability, ${q("read")}).ofType(${q(name)}) })`;
+    body.push(...callHook("before"), ...saved(records, find, records));
   } else if (kind === "create") {
     imp.add("@casl/ability", "subject");
     imp.add("@nestjs/common", denied.cls);
@@ -148,7 +168,7 @@ function serviceMethod(model: Model, e: Endpoint, imp: Imports): string {
     body.push(`// The record does not exist yet, so CASL tests the fields we have.`);
     imp.add("@prisma/client", name);
     body.push(`if (!ability.can(${q("create")}, subject(${q(name)}, data as unknown as ${name}))) {`, `  throw ${deniedExpr};`, `}`);
-    body.push(`return this.prisma.${delegate}.create({ data });`);
+    body.push(...callHook("before", "data"), ...saved("created", `this.prisma.${delegate}.create({ data })`, "created"));
   } else {
     // read, update and delete all start by loading the record
     imp.add("@casl/ability", "subject");
@@ -163,9 +183,16 @@ function serviceMethod(model: Model, e: Endpoint, imp: Imports): string {
       body.push(`if (!${delegate}) {`, `  throw new NotFoundException(${q(notFound)});`, `}`);
       body.push(`if (!${can}) {`, `  throw ${deniedExpr};`, `}`);
     }
-    if (kind === "read") body.push(`return ${delegate};`);
-    if (kind === "update") body.push(`return this.prisma.${delegate}.update({ where: { id }, data: dto });`);
-    if (kind === "delete") body.push(`await this.prisma.${delegate}.delete({ where: { id } });`);
+    if (kind === "read") {
+      body.push(...callHook("before", delegate), ...callHook("after", delegate), `return ${delegate};`);
+    }
+    if (kind === "update") {
+      const call = `this.prisma.${delegate}.update({ where: { id }, data: dto })`;
+      body.push(...callHook("before", delegate, ...(e.input.length > 0 ? ["dto"] : [])), ...saved("updated", call, "updated"));
+    }
+    if (kind === "delete") {
+      body.push(...callHook("before", delegate), `await this.prisma.${delegate}.delete({ where: { id } });`, ...callHook("after", delegate));
+    }
   }
 
   return `  async ${lowerFirst(e.name)}(${args.join(", ")}) {\n${body.map((l) => "    " + l).join("\n")}\n  }`;
@@ -230,15 +257,17 @@ ${methods.join("\n\n")}
 `;
 }
 
-function moduleFile(model: Model): string {
+function moduleFile(model: Model, hasHooks: boolean): string {
   const base = kebab(model.name);
+  const custom = hasHooks ? `import { ${model.name}Custom } from './${base}.custom';\n` : "";
+  const providers = hasHooks ? `${model.name}Service, ${model.name}Custom` : `${model.name}Service`;
   return `import { Module } from '@nestjs/common';
 import { ${model.name}Controller } from './${base}.controller';
-import { ${model.name}Service } from './${base}.service';
+${custom}import { ${model.name}Service } from './${base}.service';
 
 @Module({
   controllers: [${model.name}Controller],
-  providers: [${model.name}Service],
+  providers: [${providers}],
 })
 export class ${model.name}Module {}
 `;

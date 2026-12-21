@@ -4,6 +4,17 @@ export interface GeneratedFile {
   /** Path inside the generated project, with forward slashes. */
   path: string;
   content: string;
+  /**
+   * Set on hook files (<name>.custom.ts). Those belong to the user: Hubi creates
+   * them once and never overwrites them, and they carry no fingerprint.
+   */
+  custom?: { hooks: { method: string; stub: string }[] };
+}
+
+/** Something `hubi build` wants the user to know about. */
+export interface Warning {
+  path: string;
+  message: string;
 }
 
 /** Raised when a Hubi file is valid but asks for something 0.1 cannot generate yet. */

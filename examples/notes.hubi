@@ -95,7 +95,7 @@ endpoint CreateNote {
   returns:     Note
   // "set owner" is needed by the create permission.
   // Leave it out and the build fails.
-  // Your own code in notes.custom.ts runs after the note is saved.
+  // Your own code in note.custom.ts runs after the note is saved.
   // Hubi creates that file once and never overwrites it.
 }
 

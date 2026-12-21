@@ -1,4 +1,4 @@
-export const VERSION: string = require("../package.json").version;
+export { VERSION } from "./version";
 
 export * from "./parser";
 export * from "./checker";

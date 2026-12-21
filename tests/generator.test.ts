@@ -34,6 +34,7 @@ describe("generating the notes API", () => {
         "src/note/dto/create-note.dto.ts",
         "src/note/dto/update-note.dto.ts",
         "src/note/note.controller.ts",
+        "src/note/note.custom.ts",
         "src/note/note.module.ts",
         "src/note/note.service.ts",
         "src/prisma/prisma.module.ts",

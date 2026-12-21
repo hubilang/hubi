@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { VERSION } from "./index";
+import { VERSION } from "./version";
 
 export function run(args: string[]): number {
   const command = args[0];

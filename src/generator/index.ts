@@ -1,16 +1,20 @@
 // Turns a checked Hubi file into a NestJS project (a list of files).
 
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { check, formatDiagnostics } from "../checker";
 import { HubiFile } from "../parser";
+import { VERSION } from "../version";
+import { stamp } from "./fingerprint";
 import { modelModule } from "./model";
 import { prismaSchema } from "./prisma";
 import { projectFiles } from "./project";
 import { GeneratedFile } from "./util";
 
 export { GenerateError } from "./util";
-export type { GeneratedFile } from "./util";
+export type { GeneratedFile, Warning } from "./util";
+export { checkStamp, readStamp, sha256 } from "./fingerprint";
+export { lintHookFile } from "./leaks";
+export { verifyProject, writeProject } from "./write";
+export type { WriteReport } from "./write";
 
 /** Thrown when the file breaks the ownership rule. Nothing is generated. */
 export class CheckFailedError extends Error {
@@ -23,6 +27,7 @@ export class CheckFailedError extends Error {
 /**
  * Generates the NestJS project for a Hubi file.
  * It runs the checker first: unsafe files never produce code.
+ * Every generated file gets a fingerprint header. Hook files do not.
  */
 export function generate(file: HubiFile): GeneratedFile[] {
   const problems = check(file);
@@ -33,18 +38,11 @@ export function generate(file: HubiFile): GeneratedFile[] {
     .filter((m) => m.endpoints.length > 0)
     .map((m) => modelModule(file, m.model, m.endpoints));
 
-  return [
+  const files: GeneratedFile[] = [
     ...projectFiles(file, modules),
     { path: "prisma/schema.prisma", content: prismaSchema(file) },
     ...modules.flatMap((m) => m.files),
   ];
-}
 
-/** Writes generated files into a folder, replacing files with the same name. */
-export function writeProject(files: GeneratedFile[], outDir: string): void {
-  for (const f of files) {
-    const target = join(outDir, f.path);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, f.content, "utf8");
-  }
+  return files.map((f) => (f.custom ? f : { ...f, content: stamp(f.path, f.content, VERSION) }));
 }
