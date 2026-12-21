@@ -3,12 +3,27 @@
   "version": "0.0.3",
   "description": "Hubi, a verified language for AI-written backend code. Compiles to NestJS. Coming soon.",
   "repository": "github:hubilang/hubi",
-  "main": "index.js",
+  "main": "dist/index.js",
+  "bin": {
+    "hubi": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "tsc",
+    "test": "vitest run"
   },
   "keywords": [],
   "author": "mohaji abdi",
   "license": "Apache-2.0",
-  "type": "commonjs"
+  "type": "commonjs",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^4.1.12"
+  }
 }
