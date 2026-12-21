@@ -8,7 +8,8 @@
     "hubi": "dist/cli.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "examples/notes.hubi"
   ],
   "engines": {
     "node": ">=18"

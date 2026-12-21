@@ -1,21 +1,45 @@
 #!/usr/bin/env node
+import { buildCommand } from "./commands/build";
+import { initCommand } from "./commands/init";
+import { Io, defaultIo } from "./commands/io";
 import { VERSION } from "./version";
 
-export function run(args: string[]): number {
-  const command = args[0];
+const HELP = `hubi ${VERSION}: AI writes your backend. Hubi proves it's safe.
 
-  if (command === "--version" || command === "-v") {
-    console.log(VERSION);
-    return 0;
+Usage: hubi <command>
+
+Commands:
+  init [folder]                    create notes.hubi, a starter notes API
+  build [file.hubi] [--out dir]    check the rules and write the NestJS project (default folder: generated)
+
+Options:
+  -v, --version                    print the version
+  -h, --help                       print this help`;
+
+/** Runs one command and returns the exit code (0 means success). */
+export function run(args: string[], io: Io = defaultIo()): number {
+  const [command, ...rest] = args;
+
+  switch (command) {
+    case "--version":
+    case "-v":
+      io.out(VERSION);
+      return 0;
+    case undefined:
+    case "--help":
+    case "-h":
+    case "help":
+      io.out(HELP);
+      return 0;
+    case "build":
+      return buildCommand(rest, io);
+    case "init":
+      return initCommand(rest, io);
+    default:
+      io.err(`✗ Unknown command "${command}".\n`);
+      io.err(HELP);
+      return 1;
   }
-
-  console.log(`hubi ${VERSION}`);
-  console.log("Usage: hubi <command>");
-  console.log("");
-  console.log("Commands (coming soon):");
-  console.log("  build   check a .hubi file and generate NestJS");
-  console.log("  init    create the starter notes API");
-  return command === undefined || command === "--help" || command === "-h" ? 0 : 1;
 }
 
 if (require.main === module) {
