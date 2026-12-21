@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -12 274 120" width="274" height="120" role="img" aria-label="hubi">
+  <title>hubi</title>
+  <g fill="none" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#F7F7F4" d="M10 10V100M10 64A24 24 0 0 1 58 64V100M88 40V76A24 24 0 0 0 136 76M136 40V100M166 10V100M166 64A24 24 0 0 1 214 64V76A24 24 0 0 1 166 76M244 40V100"/>
+    <path stroke="#19A35A" d="M233 6L244 17L263 -4"/>
+  </g>
+</svg>

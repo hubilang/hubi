@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="500" height="500" role="img" aria-label="hubilang">
+  <title>hubilang</title>
+  <rect width="120" height="120" fill="#0F1419"/>
+  <g transform="translate(60 60) scale(0.62) translate(-52 -55)" fill="none" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#F7F7F4" d="M10 10V100M10 64A24 24 0 0 1 58 64V100"/>
+    <path stroke="#19A35A" d="M64 24L75 35L94 14"/>
+  </g>
+</svg>
